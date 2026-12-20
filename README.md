@@ -57,46 +57,34 @@ Swaps work in **both directions**, users can exchange:
 
 ---
 
-### p2p-offers network
+### p2p-market-discovery network
 
-SatKas makers and takers are compatible with [p2p-offers](https://github.com/thesheepcat/p2p-offers), a peer-to-peer network for maker offers. They can use it instead of the SatKas P2P network: SatKas talks only to a p2p-offers daemon on the same machine, and the daemon joins the network. The maker signs its offers with its SatKas node key, so the key never leaves SatKas.
+SatKas makers and takers can use [p2p-market-discovery](https://github.com/thesheepcat/p2p-market-discovery) instead of the SatKas P2P network. It is a peer-to-peer network that tells takers which makers are online. It carries no prices: each maker announces only the swap directions it serves and its `.onion` swap endpoint, and the taker asks the maker for quotes directly over Tor. SatKas talks only to a local daemon. The maker signs its announcements with its SatKas node key, which never leaves SatKas.
 
-The two networks are separate: a taker on p2p-offers only sees makers publishing on p2p-offers. SatKas P2P stays the default.
+The two networks are separate, and SatKas P2P stays the default.
 
-**Requirements:** a p2p-offers daemon running on the same machine, as the same user, in Tor mode (SatKas makers are reached at `.onion` addresses). See the [p2p-offers README](https://github.com/thesheepcat/p2p-offers) to set it up.
+**Requirements:** a p2p-market-discovery daemon running on the same machine, as the same user, in Tor mode. See the [p2p-market-discovery README](https://github.com/thesheepcat/p2p-market-discovery) to set it up.
 
-**Configuration** (environment variables, for both maker and taker):
+**Configuration** (environment variables):
 
 | Variable | Value |
 |---|---|
-| `P2P_NETWORK` | `offers` to use p2p-offers, `satkas` (default) for SatKas P2P |
-| `P2P_OFFERS_DATA_DIR` | The daemon's `data_dir`, default `~/.p2p-offers`. SatKas connects to `node.sock` and reads the access cookie from `.cookie` in this folder |
-| `P2P_OFFERS_SOCKET` | Optional: the daemon's API socket, if it is not `<data_dir>/node.sock` |
+| `P2P_NETWORK` | `discovery` to use p2p-market-discovery, `satkas` (default) for SatKas P2P |
+| `P2P_DISCOVERY_DATA_DIR` | The daemon's `data_dir` (holds `node.sock` and `.cookie`), default `~/.p2p-market-discovery` |
 
-**Taker:**
-
-```
-P2P_NETWORK=offers satkas
-```
-
-The same applies to `satkas --server`. Makers appear in the order book and in the peer list once their offers reach the daemon: within 60–90 seconds after the daemon starts. Swaps still go through Tor: the taker contacts the maker's `.onion` directly.
-
-**Maker:**
+**Taker** (also works with `satkas --server`):
 
 ```
-P2P_NETWORK=offers python examples/maker_example.py
+P2P_NETWORK=discovery satkas
 ```
 
-If you start your maker from your own script (for example, an adapted copy of `examples/maker_example.py`), use `OffersMakerNode` instead of `MakerNode`:
+**Maker** (in your own script, use `DiscoveryMakerNode` from `satkas.core.p2p.discovery_maker_node` instead of `MakerNode`):
 
-```python
-from satkas.core.p2p.offers_maker_node import OffersMakerNode
-
-p2p_maker = OffersMakerNode(loop, maker)
-loop.run_until_complete(p2p_maker.start())
+```
+P2P_NETWORK=discovery python examples/maker_example.py
 ```
 
-The maker publishes its offers when it starts, as soon as prices change, and every 60 seconds, and withdraws them when it stops. Its swap endpoint is its own `.onion` (Tor control port needed, as for any SatKas maker). If the daemon has no peers yet, publishing is retried every 10 seconds.
+Makers show up within 60–90 seconds after the daemon starts. Their prices show up once the taker has fetched their quotes.
 
 ---
 
